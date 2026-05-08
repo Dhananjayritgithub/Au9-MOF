@@ -1,0 +1,45 @@
+variable        NSTEPS          	equal 100000000 
+variable        THERMO_FREQ     	equal 200
+variable        DUMP_FREQ       	equal 200
+variable        TEMP            	equal 300
+variable        SEED1           	equal 41439
+variable        SEED2           	equal 21734
+variable        dt              	equal 0.05e-3    
+variable        tdamp           	equal 100*${dt} #every 5 fs
+
+units           metal
+boundary        p p p
+
+atom_style      atomic
+neigh_modify    delay 10 every 1
+
+#read_restart	restart.52000000	
+read_data       au9_mof.lmp
+
+
+
+mass 1          12.010700 # C
+mass 2          1.0079400 # H
+mass 3          14.006700 # N
+mass 4          15.999400 # O
+mass 5          91.224000 # Zr
+mass 6          196.96660 # Au  
+
+pair_style      deepmd model.pb 
+pair_coeff      * * C H N O Zr Au
+
+# TIMESTEP 
+timestep        0.5e-03  #(ps)
+
+thermo          ${THERMO_FREQ}
+thermo_style    custom step temp pe ke etotal press vol lx ly lz xy xz yz
+thermo_modify   flush yes
+restart         1000000 restart 
+
+# equil - NVT
+velocity        all create ${TEMP} ${SEED2} dist gaussian
+run_style       verlet
+fix             1 all nvt temp ${TEMP} ${TEMP} ${tdamp} 
+dump            dpgen_dump all custom 100 all_mlpot2.lammpstrj id type x y z
+fix            dpgen_plm all plumed plumedfile plumed.dat outfile output.plumed
+run             ${NSTEPS}
